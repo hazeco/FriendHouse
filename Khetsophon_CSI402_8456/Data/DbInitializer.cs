@@ -1282,16 +1282,20 @@ public static class DbInitializer
                         // ตั้งค่าสถานะว่ามีการปรับปรุงข้อมูลสินค้า
                         productUpdated = true;
                     }
-                    // ตรวจสอบที่อยู่รูปภาพว่าเปลี่ยนแปลงหรือไม่
-                    if (existingProduct.ImageUrl != item.ImageUrl)
+                    // ตรวจสอบที่อยู่รูปภาพว่าเปลี่ยนแปลงหรือไม่ (ไม่เขียนทับหากเป็นลิงก์ Cloud R2 แล้ว)
+                    bool isCloudImage = !string.IsNullOrWhiteSpace(existingProduct.ImageUrl) && existingProduct.ImageUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase);
+                    // อัปเดตรูปภาพเฉพาะกรณีที่ยังไม่ใช่ลิงก์ Cloud R2 และไม่ตรงกับค่าเริ่มต้น
+                    if (!isCloudImage && existingProduct.ImageUrl != item.ImageUrl)
                     {
                         // ปรับปรุงที่อยู่รูปภาพสินค้า
                         existingProduct.ImageUrl = item.ImageUrl;
                         // ตั้งค่าสถานะว่ามีการปรับปรุงข้อมูลสินค้า
                         productUpdated = true;
                     }
-                    // ตรวจสอบที่อยู่ไฟล์โมเดล 3 มิติว่าเปลี่ยนแปลงหรือไม่
-                    if (item.Model3D != null && existingProduct.Model3Dpath != item.Model3D)
+                    // ตรวจสอบว่าไฟล์โมเดล 3 มิติเป็นลิงก์ Cloud R2 อยู่แล้วหรือไม่
+                    bool isCloudModel = !string.IsNullOrWhiteSpace(existingProduct.Model3Dpath) && existingProduct.Model3Dpath.StartsWith("http", StringComparison.OrdinalIgnoreCase);
+                    // ตรวจสอบที่อยู่ไฟล์โมเดล 3 มิติว่าเปลี่ยนแปลงหรือไม่ (ไม่เขียนทับหากเป็นลิงก์ Cloud R2 แล้ว)
+                    if (!isCloudModel && item.Model3D != null && existingProduct.Model3Dpath != item.Model3D)
                     {
                         // ปรับปรุงที่อยู่ไฟล์โมเดล 3 มิติ
                         existingProduct.Model3Dpath = item.Model3D;
@@ -1654,8 +1658,12 @@ public static class DbInitializer
                 {
                     // ปรับปรุงชื่อของรางวัล
                     existingReward.Title = r.Title;
-                    // ปรับปรุงที่อยู่รูปภาพของรางวัล
-                    existingReward.ImageUrl = r.Image;
+                    // อัปเดตรูปภาพของรางวัลเฉพาะกรณีที่ยังไม่ใช่ลิงก์ Cloud R2
+                    if (string.IsNullOrWhiteSpace(existingReward.ImageUrl) || !existingReward.ImageUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // ปรับปรุงที่อยู่รูปภาพของรางวัล
+                        existingReward.ImageUrl = r.Image;
+                    }
                 }
             }
             // บันทึกข้อมูลของรางวัลลงฐานข้อมูล

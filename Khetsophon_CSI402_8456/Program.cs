@@ -39,13 +39,21 @@ builder.Services.AddSession(options =>
     // กำหนดให้คุกกี้เซสชันทำงานเสมอแม้ตั้งค่าความเป็นส่วนตัวเข้มงวด
     options.Cookie.IsEssential = true;
 });
-// ลงทะเบียนบริบทฐานข้อมูล Csi402dbContext เชื่อมต่อกับฐานข้อมูล MySQL
+// ลงทะเบียนบริบทฐานข้อมูล Csi402dbContext เชื่อมต่อกับฐานข้อมูล MySQL / TiDB Cloud
 builder.Services.AddDbContext<Csi402dbContext>(
     options => options.UseMySql(
-        // อ่านค่า Connection String จากไฟล์ appsettings.json
+        // อ่านค่า Connection String จากไฟล์ appsettings.json หรือ Environment Variable บน Cloud
         builder.Configuration.GetConnectionString("DefaultConnection"),
         // ตรวจสอบเวอร์ชันของเซิร์ฟเวอร์ MySQL โดยอัตโนมัติ
-        ServerVersion.AutoDetect(builder.Configuration.GetConnectionString("DefaultConnection"))
+        ServerVersion.AutoDetect(builder.Configuration.GetConnectionString("DefaultConnection")),
+        // เปิดระบบลองเชื่อมต่อใหม่อัตโนมัติเมื่อเครือข่าย Cloud สะดุดชั่วคราว
+        mySqlOptions => mySqlOptions.EnableRetryOnFailure(
+            // จำนวนครั้งสูงสุดที่จะลองเชื่อมต่อใหม่
+            maxRetryCount: 5,
+            // ระยะเวลาหน่วงสูงสุดระหว่างการลองใหม่แต่ละครั้ง
+            maxRetryDelay: TimeSpan.FromSeconds(10),
+            // ไม่ระบุรหัสข้อผิดพลาดเพิ่มเติม ใช้ค่าเริ่มต้นมาตรฐานของ MySQL
+            errorNumbersToAdd: null)
     )
 );
 
