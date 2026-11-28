@@ -6,9 +6,22 @@ using Khetsophon_CSI402_8456.Models;
 using System.Text.Encodings.Web;
 // นำเข้าช่วงรหัสอักขระ Unicode สำหรับรองรับภาษาไทย
 using System.Text.Unicode;
+// นำเข้าตัวจัดการหัวข้อคำขอสำหรับ Reverse Proxy บนระบบ Cloud (เช่น Render)
+using Microsoft.AspNetCore.HttpOverrides;
 
 // สร้างอินสแตนซ์ตัวสร้างเว็บแอปพลิเคชันจากพารามิเตอร์เริ่มต้น
 var builder = WebApplication.CreateBuilder(args);
+
+// ตั้งค่า Forwarded Headers เพื่อรับค่า HTTPS และ IP จริงจาก Reverse Proxy บน Cloud
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    // อนุญาตให้อ่านค่า IP ต้นทางและโปรโตคอล HTTPS จาก Proxy
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // ล้างรายการเครือข่ายที่รู้จักเพื่อรองรับ IP ของ Cloud Proxy แบบไดนามิก
+    options.KnownIPNetworks.Clear();
+    // ล้างรายการ Proxy ที่รู้จักเพื่อรองรับ Reverse Proxy ของ Render
+    options.KnownProxies.Clear();
+});
 
 // ลงทะเบียนบริการ Controllers พร้อมระบบแสดงผล Views ตามสถาปัตยกรรม MVC
 builder.Services.AddControllersWithViews();
@@ -39,6 +52,9 @@ builder.Services.AddDbContext<Csi402dbContext>(
 // สร้างแอปพลิเคชันจากบริการทั้งหมดที่ลงทะเบียนไว้
 var app = builder.Build();
 
+// เปิดใช้งาน Forwarded Headers ก่อน Middleware อื่นเพื่อให้รองรับ HTTPS หลัง Proxy บน Cloud
+app.UseForwardedHeaders();
+
 // ตรวจสอบสภาพแวดล้อมการทำงานเพื่อกำหนดการจัดการข้อผิดพลาดบน Production
 if (!app.Environment.IsDevelopment())
 {
@@ -47,9 +63,12 @@ if (!app.Environment.IsDevelopment())
     // เปิดใช้งานมาตรการความปลอดภัย HSTS บังคับใช้ HTTPS
     app.UseHsts();
 }
+else
+{
+    // บังคับเปลี่ยนเส้นทางจาก HTTP เป็น HTTPS เฉพาะบนเครื่องพัฒนา (บน Render ตัว Proxy จัดการ HTTPS ให้แล้ว)
+    app.UseHttpsRedirection();
+}
 
-// บังคับเปลี่ยนเส้นทางจาก HTTP เป็น HTTPS
-app.UseHttpsRedirection();
 // เปิดใช้งานระบบจัดการ Session ในไปป์ไลน์ของคำขอ
 app.UseSession();
 // เปิดใช้งานระบบจับคู่เส้นทาง URL (Routing)

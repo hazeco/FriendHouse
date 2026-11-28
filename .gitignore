@@ -1,5 +1,9 @@
 friendhouse_db_mysql.sql
 
+# Local secrets & dev config
+appsettings.Development.json
+Khetsophon_CSI402_8456/appsettings.Development.json
+
 # Report builder workspace & document files
 report_builder/
 *.docx

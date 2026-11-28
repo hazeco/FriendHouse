@@ -92,8 +92,24 @@
             @* คำอธิบายหน้าที่และความสามารถของหน้าเว็บ *@
             <p class="text-sm text-slate-500 mt-1">@pageConfig.Subtitle</p>
         </div>
-        @* กลุ่มปุ่มดำเนินการส่วนหัว สำหรับสร้างของรางวัลและสินค้าใหม่ *@
+        @* กลุ่มปุ่มดำเนินการส่วนหัว สำหรับซิงก์สื่อ R2 สร้างของรางวัล และสร้างสินค้าใหม่ *@
         <div class="flex items-center gap-2.5 flex-wrap">
+            @* ฟอร์มกดบีบอัดรูปภาพเป็น WebP และอัปโหลดสื่อทั้งหมดขึ้น Cloudflare R2 *@
+            <form asp-controller="Owner" asp-action="CompressAndSyncMediaToR2" class="inline">
+                @* โทเค็นป้องกันการปลอมแปลงคำขอ CSRF *@
+                @Html.AntiForgeryToken()
+                @* ปุ่มสั่งบีบอัดและซิงก์สื่อขึ้น Cloudflare R2 *@
+                <button type="submit"
+                        class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-text font-bold px-4 py-2.5 text-sm shadow-2xs transition cursor-pointer">
+                    @* ไอคอนกราฟิก SVG รูปก้อนเมฆอัปโหลด *@
+                    <svg class="size-4 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M16 16l-4-4-4 4M12 12v9"></path>
+                        <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"></path>
+                    </svg>
+                    @* ข้อความปุ่มบีบอัดและซิงก์สื่อขึ้น R2 *@
+                    <span>บีบอัด &amp; ซิงก์ R2</span>
+                </button>
+            </form>
             @* ปุ่มเปิดหน้าต่างเพิ่มของแลกแต้มใหม่ *@
             <button type="button" onclick="openCreateRewardModal()"
                     class="inline-flex items-center gap-2 rounded-xl border border-primary/25 bg-white hover:bg-secondary/20 text-primary font-bold px-4 py-2.5 text-sm shadow-2xs transition cursor-pointer">

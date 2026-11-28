@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Khetsophon_CSI402_8456.Models;
 using Khetsophon_CSI402_8456.ViewModels;
+// นำเข้าตัวช่วยบีบอัดรูปภาพและอัปโหลดไฟล์สื่อไปยัง Cloudflare R2
+using Khetsophon_CSI402_8456.Library;
 
 namespace Khetsophon_CSI402_8456.Controllers;
 
@@ -16,13 +18,18 @@ public class OwnerController : Controller
     // ประกาศตัวแปรเก็บสภาพแวดล้อมของเว็บโฮสต์สำหรับจัดการบันทึกไฟล์รูปภาพลงโฟลเดอร์ wwwroot
     private readonly IWebHostEnvironment _env;
 
-    // คอนสตรัคเตอร์รับบริบทฐานข้อมูลและสภาพแวดล้อมเว็บโฮสต์ผ่านระบบฉีดพึ่งพา
-    public OwnerController(Csi402dbContext db, IWebHostEnvironment env)
+    // ประกาศตัวแปรเก็บค่าการตั้งค่าระบบสำหรับอ่านข้อมูลเชื่อมต่อ Cloudflare R2
+    private readonly IConfiguration _config;
+
+    // คอนสตรัคเตอร์รับบริบทฐานข้อมูล สภาพแวดล้อมเว็บโฮสต์ และการตั้งค่าผ่านระบบฉีดพึ่งพา
+    public OwnerController(Csi402dbContext db, IWebHostEnvironment env, IConfiguration config)
     {
         // กำหนดค่าบริบทฐานข้อมูลให้กับตัวแปรภายในคลาส
         _db = db;
         // กำหนดค่าสภาพแวดล้อมเว็บโฮสต์ให้กับตัวแปรภายในคลาส
         _env = env;
+        // กำหนดค่าการตั้งค่าระบบให้กับตัวแปรภายในคลาส
+        _config = config;
     }
 
     // ตรวจสอบสิทธิ์ตามมาตรฐาน 1 เบราว์เซอร์ 1 บทบาท ก่อนรัน Action ใน OwnerController
@@ -572,13 +579,15 @@ public class OwnerController : Controller
             .ToList();
     }
 
-    // ฟังก์ชันช่วยอัปโหลดและบันทึกไฟล์รูปภาพสินค้าหรือของรางวัล (ต้นฉบับ + ภาพการ์ด 1:1 _card.png)
+    // ฟังก์ชันช่วยบีบอัดเป็น WebP และอัปโหลดไฟล์รูปภาพสินค้าหรือของรางวัล (รองรับทั้ง Cloudflare R2 และ Local)
     private string SaveUploadedMediaImage(IFormFile? imageFile, string? fallbackUrl, IFormFile? thumbFile = null)
     {
-        // กำหนดเส้นทางโฟลเดอร์สำหรับจัดเก็บรูปภาพในระบบ
+        // กำหนดเส้นทางโฟลเดอร์สำหรับจัดเก็บรูปภาพสำรองในเครื่อง
         var imagesDir = Path.Combine(_env.WebRootPath, "media", "images");
         // สร้างโฟลเดอร์จัดเก็บไฟล์หากยังไม่มีในระบบ
         Directory.CreateDirectory(imagesDir);
+        // ตรวจสอบว่ามีการตั้งค่าเชื่อมต่อ Cloudflare R2 ครบถ้วนหรือไม่
+        bool useR2 = R2MediaStorage.IsConfigured(_config);
         // กำหนดเส้นทางรูปภาพสำรองเริ่มต้นกรณีไม่มีการระบุ
         var targetOriginalUrl = string.IsNullOrWhiteSpace(fallbackUrl)
             // ใช้รูปภาพเริ่มต้นของระบบ
@@ -586,18 +595,9 @@ public class OwnerController : Controller
             // หรือใช้รูปภาพสำรองเดิมที่ระบุมา
             : fallbackUrl.Trim();
 
-        // กรณีมีการอัปโหลดไฟล์ต้นฉบับใหม่ ให้บันทึกทั้งไฟล์ต้นฉบับและไฟล์การ์ด 1:1 คู่กัน
+        // กรณีมีการอัปโหลดไฟล์ต้นฉบับใหม่ ให้บีบอัดเป็น WebP แล้วบันทึกทั้งไฟล์หลักและไฟล์การ์ด 1:1
         if (imageFile != null && imageFile.Length > 0)
         {
-            // ดึงนามสกุลไฟล์รูปภาพที่อัปโหลด
-            var ext = Path.GetExtension(imageFile.FileName).ToLowerInvariant();
-            // ตรวจสอบนามสกุลไฟล์รูปภาพที่อนุญาตให้อัปโหลด
-            if (ext != ".png" && ext != ".jpg" && ext != ".jpeg" && ext != ".webp")
-            {
-                // กำหนดนามสกุลไฟล์เริ่มต้นเป็น png
-                ext = ".png";
-            }
-
             // ดึงชื่อไฟล์รูปภาพเดิมและตัดนามสกุลออก
             var rawName = Path.GetFileNameWithoutExtension(imageFile.FileName)
                 // ตัดช่องว่างส่วนเกินหัวท้าย
@@ -610,37 +610,58 @@ public class OwnerController : Controller
             var safePrefix = string.IsNullOrWhiteSpace(rawName) ? "product" : rawName;
             // สร้างชื่อไฟล์พื้นฐานประกอบด้วยคำนำหน้าและวันเวลา
             var baseName = $"{safePrefix}_{DateTime.Now:yyyyMMddHHmmss}";
-            // สร้างชื่อไฟล์รูปภาพพร้อมนามสกุล
-            var fileName = $"{baseName}{ext}";
-            // รวมเส้นทางโฟลเดอร์และชื่อไฟล์รูปภาพ
-            var fullPath = Path.Combine(imagesDir, fileName);
+            // กำหนดชื่อไฟล์ผลลัพธ์เป็นนามสกุล .webp หลังบีบอัด
+            var fileName = $"{baseName}.webp";
+            // เปิดสตรีมอ่านไฟล์ต้นฉบับที่ผู้ใช้อัปโหลดเข้ามา
+            using var originalStream = imageFile.OpenReadStream();
+            // บีบอัดรูปภาพหลักเป็นไฟล์ WebP ความกว้างไม่เกิน 1200px คุณภาพ 80%
+            var compressedMainBytes = R2MediaStorage.CompressToWebpBytes(originalStream, 1200, 80);
 
-            using (var stream = new FileStream(fullPath, FileMode.Create))
+            // ตรวจสอบว่าต้องอัปโหลดขึ้น Cloudflare R2 หรือบันทึกไว้ในเครื่อง Local
+            if (useR2)
             {
-                // คัดลอกและบันทึกไฟล์รูปภาพลงในระบบจัดเก็บ
-                imageFile.CopyTo(stream);
+                // อัปโหลดไฟล์รูปภาพหลักที่บีบอัดแล้วขึ้น Cloudflare R2
+                var mainR2Url = R2MediaStorage.UploadBytesToR2(_config, compressedMainBytes, $"media/images/{fileName}", "image/webp");
+                // ตรวจสอบว่าผู้ใช้ส่งภาพครอป 1:1 สำหรับการ์ดมาด้วยหรือไม่
+                if (thumbFile != null && thumbFile.Length > 0)
+                {
+                    // เปิดสตรีมอ่านไฟล์ภาพครอป 1:1
+                    using var thumbReadStream = thumbFile.OpenReadStream();
+                    // บีบอัดภาพการ์ด 1:1 เป็นไฟล์ WebP ขนาดไม่เกิน 600px คุณภาพ 80%
+                    var compressedCardBytes = R2MediaStorage.CompressToWebpBytes(thumbReadStream, 600, 80);
+                    // อัปโหลดไฟล์ภาพการ์ด 1:1 ขึ้น Cloudflare R2 และคืนค่า URL ภาพการ์ด
+                    return R2MediaStorage.UploadBytesToR2(_config, compressedCardBytes, $"media/images/{baseName}_card.webp", "image/webp");
+                }
+                // คืนค่าลิงก์สาธารณะของไฟล์หลักบน Cloudflare R2
+                return mainR2Url;
             }
+
+            // รวมเส้นทางโฟลเดอร์และชื่อไฟล์รูปภาพสำหรับบันทึกลงเครื่อง Local
+            var fullPath = Path.Combine(imagesDir, fileName);
+            // เขียนข้อมูลไฟล์ WebP ที่บีบอัดแล้วลงในโฟลเดอร์เครื่อง Local
+            System.IO.File.WriteAllBytes(fullPath, compressedMainBytes);
 
             // บันทึกไฟล์เวอร์ชันการ์ด 1:1 คู่กันหากผู้ใช้ปรับกรอบภาพจากตัวครอปมาด้วย
             if (thumbFile != null && thumbFile.Length > 0)
             {
-                // กำหนดชื่อไฟล์รูปภาพขนาดย่อสำหรับการ์ดสินค้า
-                var cardFileName = $"{baseName}_card.png";
+                // เปิดสตรีมอ่านไฟล์ภาพครอป 1:1
+                using var thumbReadStream = thumbFile.OpenReadStream();
+                // บีบอัดภาพการ์ด 1:1 เป็นไฟล์ WebP ขนาดไม่เกิน 600px คุณภาพ 80%
+                var compressedCardBytes = R2MediaStorage.CompressToWebpBytes(thumbReadStream, 600, 80);
                 // รวมเส้นทางโฟลเดอร์และชื่อไฟล์รูปภาพขนาดย่อ
-                var cardFullPath = Path.Combine(imagesDir, cardFileName);
-                using var thumbStream = new FileStream(cardFullPath, FileMode.Create);
-                // คัดลอกและบันทึกไฟล์รูปภาพขนาดย่อลงในระบบ
-                thumbFile.CopyTo(thumbStream);
+                var cardFullPath = Path.Combine(imagesDir, $"{baseName}_card.webp");
+                // เขียนไฟล์ภาพการ์ดที่บีบอัดแล้วลงในโฟลเดอร์เครื่อง Local
+                System.IO.File.WriteAllBytes(cardFullPath, compressedCardBytes);
             }
 
-            // คืนค่าเส้นทางรูปภาพที่บันทึก
+            // คืนค่าเส้นทางรูปภาพที่บันทึกในเครื่อง Local
             return "/media/images/" + fileName;
         }
 
         // กรณีแก้ไขสินค้าเดิมและปรับกรอบภาพใหม่โดยไม่ได้อัปโหลดไฟล์ต้นฉบับทับ
-        if (thumbFile != null && thumbFile.Length > 0 && targetOriginalUrl.StartsWith("/media/images/", StringComparison.OrdinalIgnoreCase))
+        if (thumbFile != null && thumbFile.Length > 0)
         {
-            // สกัดชื่อไฟล์จากเส้นทางรูปภาพเดิม
+            // สกัดชื่อไฟล์จากเส้นทางรูปภาพเดิมหรือ URL เดิม
             var relFileName = Path.GetFileName(targetOriginalUrl.Split('?', '#')[0]);
             // ดึงชื่อไฟล์โดยไม่รวมนามสกุล
             var relBase = Path.GetFileNameWithoutExtension(relFileName);
@@ -653,16 +674,198 @@ public class OwnerController : Controller
                     // ตัดคำว่าการ์ดออกจากส่วนท้ายชื่อไฟล์
                     relBase = relBase[..^5];
                 }
-                // รวมเส้นทางโฟลเดอร์และชื่อไฟล์รูปภาพขนาดย่อ
+                // เปิดสตรีมอ่านไฟล์ภาพครอป 1:1
+                using var thumbReadStream = thumbFile.OpenReadStream();
+                // บีบอัดภาพการ์ด 1:1 เป็นไฟล์ WebP ขนาดไม่เกิน 600px คุณภาพ 80%
+                var compressedCardBytes = R2MediaStorage.CompressToWebpBytes(thumbReadStream, 600, 80);
+                // กรณีใช้งาน Cloudflare R2 ให้อัปโหลดภาพครอปใหม่ขึ้น R2 และคืน URL ใหม่
+                if (useR2)
+                {
+                    // อัปโหลดไฟล์ภาพการ์ดที่บีบอัดแล้วขึ้น Cloudflare R2 พร้อมเวลาต่อท้ายกันแคชเดิม
+                    var cardR2Key = $"media/images/{relBase}_{DateTime.Now:yyyyMMddHHmmss}_card.webp";
+                    // คืนค่าลิงก์สาธารณะของภาพการ์ดบน Cloudflare R2
+                    return R2MediaStorage.UploadBytesToR2(_config, compressedCardBytes, cardR2Key, "image/webp");
+                }
+                // รวมเส้นทางโฟลเดอร์และชื่อไฟล์รูปภาพขนาดย่อในเครื่อง Local
                 var cardFullPath = Path.Combine(imagesDir, $"{relBase}_card.png");
-                using var thumbStream = new FileStream(cardFullPath, FileMode.Create);
-                // คัดลอกและบันทึกไฟล์รูปภาพขนาดย่อลงในระบบ
-                thumbFile.CopyTo(thumbStream);
+                // เขียนไฟล์ภาพการ์ดที่บีบอัดแล้วลงในโฟลเดอร์เครื่อง Local
+                System.IO.File.WriteAllBytes(cardFullPath, compressedCardBytes);
             }
         }
 
-        // คืนค่าเส้นทางรูปภาพที่บันทึก
+        // คืนค่าเส้นทางรูปภาพเดิมกรณีไม่มีการอัปโหลดไฟล์ใหม่
         return targetOriginalUrl;
+    }
+
+    // แอ็กชันสำหรับเจ้าของร้านกดบีบอัดรูปภาพทั้งหมดในเครื่องเป็น WebP และอัปโหลดรูป + โมเดล .glb ขึ้น Cloudflare R2
+    [HttpPost]
+    // ตรวจสอบความถูกต้องของโทเค็นความปลอดภัย CSRF ก่อนประมวลผลคำขอ
+    [ValidateAntiForgeryToken]
+    // แอ็กชันบีบอัดและซิงก์ไฟล์สื่อทั้งหมดขึ้น Cloudflare R2 พร้อมอัปเดตลิงก์ในฐานข้อมูล
+    public IActionResult CompressAndSyncMediaToR2()
+    {
+        // ตรวจสอบสิทธิ์การเข้าใช้งานของเจ้าของร้าน
+        if (!IsAuthorizedOwner())
+        {
+            // เปลี่ยนเส้นทางไปยังหน้าเข้าสู่ระบบหากไม่มีสิทธิ์
+            return RedirectToAction("Login", "Account");
+        }
+        // ตรวจสอบว่าได้ตั้งค่าข้อมูลเชื่อมต่อ Cloudflare R2 ครบถ้วนแล้วหรือไม่
+        if (!R2MediaStorage.IsConfigured(_config))
+        {
+            // แจ้งเตือนหากยังไม่ได้ตั้งค่าข้อมูลเชื่อมต่อ Cloudflare R2
+            TempData["ErrorMessage"] = "ยังไม่ได้ตั้งค่า R2 Endpoint, Key หรือ PublicBaseUrl ในการตั้งค่า";
+            // กลับไปยังหน้าแคตตาล็อกสินค้า
+            return RedirectToAction("Catalog", new { tab = "products" });
+        }
+
+        // กำหนดเส้นทางโฟลเดอร์เก็บรูปภาพในเครื่อง
+        var imagesDir = Path.Combine(_env.WebRootPath, "media", "images");
+        // กำหนดเส้นทางโฟลเดอร์เก็บโมเดล 3 มิติในเครื่อง
+        var modelsDir = Path.Combine(_env.WebRootPath, "media", "models");
+        // สร้างตารางจับคู่พาธเดิมกับลิงก์สาธารณะใหม่บน Cloudflare R2
+        var urlMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        // ตัวนับจำนวนไฟล์รูปภาพที่บีบอัดและอัปโหลดสำเร็จ
+        int uploadedImages = 0;
+        // ตัวนับจำนวนไฟล์โมเดล 3 มิติ (.glb) ที่อัปโหลดสำเร็จ
+        int uploadedModels = 0;
+        // ตัวแปรสะสมขนาดไฟล์ต้นฉบับรวมทั้งหมด (ไบต์)
+        long totalOriginalBytes = 0;
+        // ตัวแปรสะสมขนาดไฟล์หลังบีบอัดรวมทั้งหมด (ไบต์)
+        long totalCompressedBytes = 0;
+
+        // ตรวจสอบว่ามีโฟลเดอร์รูปภาพในเครื่องหรือไม่
+        if (Directory.Exists(imagesDir))
+        {
+            // ดึงรายชื่อไฟล์รูปภาพทั้งหมดที่รองรับการบีบอัด
+            var imageFiles = Directory.GetFiles(imagesDir)
+                // กรองเฉพาะไฟล์นามสกุลรูปภาพมาตรฐาน
+                .Where(f => new[] { ".png", ".jpg", ".jpeg", ".webp" }.Contains(Path.GetExtension(f).ToLowerInvariant()))
+                // แปลงผลลัพธ์เป็นรายการ
+                .ToList();
+
+            // วนลูปบีบอัดและอัปโหลดรูปภาพทีละไฟล์ขึ้น Cloudflare R2
+            foreach (var filePath in imageFiles)
+            {
+                // ดึงชื่อไฟล์เดิมพร้อมนามสกุล
+                var originalFileName = Path.GetFileName(filePath);
+                // ดึงชื่อไฟล์โดยไม่รวมนามสกุล
+                var nameNoExt = Path.GetFileNameWithoutExtension(filePath);
+                // ตรวจสอบว่าเป็นไฟล์การ์ดขนาดย่อหรือไม่เพื่อกำหนดความกว้างเป้าหมาย
+                bool isCard = nameNoExt.EndsWith("_card", StringComparison.OrdinalIgnoreCase);
+                // กำหนดความกว้างสูงสุด 600px สำหรับการ์ด และ 1200px สำหรับภาพหลัก
+                int targetWidth = isCard ? 600 : 1200;
+                // เก็บขนาดไฟล์ต้นฉบับก่อนบีบอัด
+                totalOriginalBytes += new FileInfo(filePath).Length;
+                // เปิดสตรีมอ่านไฟล์รูปภาพต้นฉบับจากดิสก์
+                using var fs = System.IO.File.OpenRead(filePath);
+                // บีบอัดรูปภาพเป็น WebP ด้วย ImageSharp
+                var webpBytes = R2MediaStorage.CompressToWebpBytes(fs, targetWidth, 80);
+                // สะสมขนาดไฟล์หลังบีบอัดเป็น WebP
+                totalCompressedBytes += webpBytes.Length;
+                // กำหนดคีย์ปลายทางบน Cloudflare R2 เป็น .webp
+                var r2Key = $"media/images/{nameNoExt}.webp";
+                // อัปโหลดไฟล์ที่บีบอัดแล้วขึ้น Cloudflare R2 และรับ URL สาธารณะ
+                var r2Url = R2MediaStorage.UploadBytesToR2(_config, webpBytes, r2Key, "image/webp");
+                // จับคู่เส้นทางเดิมทั้งแบบ /media/... และ ~/media/... กับ URL ใหม่บน R2
+                urlMap[$"/media/images/{originalFileName}"] = r2Url;
+                // จับคู่เส้นทางแบบขึ้นต้นด้วย ~/media/... กับ URL ใหม่บน R2
+                urlMap[$"~/media/images/{originalFileName}"] = r2Url;
+                // เพิ่มตัวนับรูปภาพที่อัปโหลดสำเร็จ
+                uploadedImages++;
+            }
+        }
+
+        // ตรวจสอบว่ามีโฟลเดอร์โมเดล 3 มิติในเครื่องหรือไม่
+        if (Directory.Exists(modelsDir))
+        {
+            // ดึงรายชื่อไฟล์โมเดล .glb ทั้งหมดในโฟลเดอร์
+            var modelFiles = Directory.GetFiles(modelsDir, "*.glb");
+            // วนลูปอัปโหลดไฟล์โมเดล 3 มิติขึ้น Cloudflare R2
+            foreach (var modelPath in modelFiles)
+            {
+                // ดึงชื่อไฟล์ .glb
+                var modelFileName = Path.GetFileName(modelPath);
+                // อ่านข้อมูลไบต์ของไฟล์โมเดล .glb
+                var glbBytes = System.IO.File.ReadAllBytes(modelPath);
+                // อัปโหลดไฟล์ .glb ขึ้น Cloudflare R2 พร้อมระบุ Content-Type สำหรับ GLB
+                var r2ModelUrl = R2MediaStorage.UploadBytesToR2(_config, glbBytes, $"media/models/{modelFileName}", "model/gltf-binary");
+                // จับคู่เส้นทางเดิมแบบ /media/models/... กับ URL ใหม่บน R2
+                urlMap[$"/media/models/{modelFileName}"] = r2ModelUrl;
+                // จับคู่เส้นทางเดิมแบบ ~/media/models/... กับ URL ใหม่บน R2
+                urlMap[$"~/media/models/{modelFileName}"] = r2ModelUrl;
+                // เพิ่มตัวนับไฟล์โมเดล 3 มิติที่อัปโหลดสำเร็จ
+                uploadedModels++;
+            }
+        }
+
+        // ฟังก์ชันช่วยแปลงพาธเดิมให้เป็นลิงก์ R2 ใหม่หากพบในตารางจับคู่
+        string? MapToR2(string? currentUrl)
+        {
+            // คืนค่าเดิมถ้าเป็นค่าว่างหรือเป็นลิงก์ภายนอกอยู่แล้ว
+            if (string.IsNullOrWhiteSpace(currentUrl) || currentUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            {
+                // คืนค่าเดิมโดยไม่เปลี่ยนแปลง
+                return currentUrl;
+            }
+            // ตัดช่องว่างหัวท้ายของเส้นทางเดิม
+            var trimmed = currentUrl.Trim();
+            // คืนค่า URL ใหม่บน R2 หากพบในตารางจับคู่
+            if (urlMap.TryGetValue(trimmed, out var mapped))
+            {
+                // คืนค่า URL สาธารณะบน Cloudflare R2
+                return mapped;
+            }
+            // ลองจับคู่ด้วยชื่อไฟล์กรณีพาธเดิมเขียนต่างรูปแบบเล็กน้อย
+            var fileOnly = Path.GetFileName(trimmed);
+            // ค้นหาคีย์ในตารางจับคู่ที่ลงท้ายด้วยชื่อไฟล์เดียวกัน
+            var matched = urlMap.FirstOrDefault(kv => kv.Key.EndsWith("/" + fileOnly, StringComparison.OrdinalIgnoreCase));
+            // คืนค่าที่จับคู่ได้หรือค่าเดิมหากไม่พบ
+            return !string.IsNullOrEmpty(matched.Value) ? matched.Value : currentUrl;
+        }
+
+        // อัปเดตลิงก์รูปภาพและโมเดล .glb ในตารางสินค้าทั้งหมดให้ชี้ไปที่ Cloudflare R2
+        foreach (var p in _db.Products.ToList())
+        {
+            // แปลงลิงก์รูปสินค้าหลักเป็น R2
+            p.ImageUrl = MapToR2(p.ImageUrl) ?? p.ImageUrl;
+            // แปลงลิงก์โมเดล 3 มิติเป็น R2
+            p.Model3Dpath = MapToR2(p.Model3Dpath);
+        }
+        // อัปเดตลิงก์รูปภาพของแลกแต้มทั้งหมดให้ชี้ไปที่ Cloudflare R2
+        foreach (var r in _db.Rewards.ToList())
+        {
+            // แปลงลิงก์รูปของรางวัลเป็น R2
+            r.ImageUrl = MapToR2(r.ImageUrl) ?? r.ImageUrl;
+        }
+
+        // คำนวณขนาดไฟล์ที่ลดลงเป็นเมกะไบต์เพื่อแสดงผลให้เจ้าของร้านทราบ
+        double origMb = totalOriginalBytes / (1024.0 * 1024.0);
+        // คำนวณขนาดไฟล์หลังบีบอัดเป็นเมกะไบต์
+        double compMb = totalCompressedBytes / (1024.0 * 1024.0);
+        // บันทึกประวัติการบีบอัดและซิงก์สื่อขึ้น Cloudflare R2 ลงใน Systemlogs
+        _db.Systemlogs.Add(new Systemlog
+        {
+            // รหัสบันทึกกิจกรรม
+            LogCode = GenerateLogCode("R2-SYNC"),
+            // ระดับความสำคัญของบันทึก
+            LogLevel = "INFO",
+            // โมดูลที่เกี่ยวข้อง
+            Module = "OwnerMediaR2",
+            // ข้อความรายละเอียดผลลัพธ์การบีบอัดและซิงก์ไฟล์
+            Message = $"บีบอัดรูป {uploadedImages} ไฟล์ ({origMb:F2} MB -> {compMb:F2} MB) และอัปโหลดโมเดล {uploadedModels} ไฟล์ขึ้น Cloudflare R2 สำเร็จ",
+            // รหัสผู้ใช้งานที่ทำรายการ
+            UserId = HttpContext.Session.GetInt32("OwnerUserId") ?? HttpContext.Session.GetInt32("UserId"),
+            // วันเวลาที่เกิดกิจกรรม
+            Timestamp = DateTime.Now
+        });
+        // บันทึกการเปลี่ยนแปลงทั้งหมดลงฐานข้อมูล MySQL
+        _db.SaveChanges();
+
+        // แจ้งเตือนผลลัพธ์การบีบอัดและซิงก์ขึ้น R2 สำเร็จ
+        TempData["SuccessMessage"] = $"บีบอัดรูป {uploadedImages} ไฟล์ ({origMb:F2} MB เหลือ {compMb:F2} MB) และอัปโหลดโมเดล .glb {uploadedModels} ไฟล์ขึ้น Cloudflare R2 พร้อมอัปเดตฐานข้อมูลเรียบร้อยแล้ว";
+        // กลับไปยังหน้าแคตตาล็อกสินค้า
+        return RedirectToAction("Catalog", new { tab = "products" });
     }
 
     // READ: แสดงหน้าจัดการสินค้าและของแลกแต้มสำหรับเจ้าของร้าน พร้อมค้นหา กรอง และแบ่งหน้า
