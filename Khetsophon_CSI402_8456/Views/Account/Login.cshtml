@@ -1,7 +1,11 @@
 @* กำหนดโมเดลสำหรับรับค่าอีเมลและรหัสผ่านจากฟอร์มเข้าสู่ระบบ *@
 @model Khetsophon_CSI402_8456.ViewModels.LoginViewModel;
+@* ฉีดบริการ Configuration เพื่ออ่านค่า DEMO_MODE จาก Environment Variable บน Render *@
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @* บล็อก C# ส่วนบนสุดของไฟล์สำหรับกำหนดคอนฟิกข้อความและข้อมูลบัญชีทดสอบ *@
 @{
+    // เปิดโหมดเดโมเมื่อตั้งค่า DEMO_MODE=true (Live ไม่ตั้งค่าไว้ จึงซ่อนปุ่มเข้าสู่ระบบด่วนทั้งหมด)
+    var isDemoMode = string.Equals(Configuration["DEMO_MODE"], "true", StringComparison.OrdinalIgnoreCase);
     // กำหนดชื่อหน้าเว็บสำหรับแสดงบนแท็บเบราว์เซอร์
     ViewData["Title"] = "เข้าสู่ระบบ";
     // กำหนด Layout หลักสำหรับหน้าจัดการบัญชีผู้ใช้งาน
@@ -136,8 +140,12 @@
                   เข้าสู่ระบบ
               </button>
 
-              @* ส่วนกลุ่มปุ่มเข้าสู่ระบบด่วนแบบปลอดภัย (กรอกอีเมล/รหัสผ่านลงช่องจริงแล้วกดปุ่มเข้าสู่ระบบอัตโนมัติ) *@
+              @* ส่วนกลุ่มปุ่มเข้าสู่ระบบด่วน แสดงเฉพาะเว็บเดโม (DEMO_MODE=true) เท่านั้น เว็บ Live ไม่แสดงปุ่มเหล่านี้ *@
+              @if (isDemoMode)
+              {
               <div class="pt-2 border-t border-slate-100 space-y-2">
+                  @* ป้ายแจ้งว่าเป็นเว็บเดโมที่ใช้ฐานข้อมูลแยกจากระบบจริง *@
+                  <span class="mx-auto block w-fit rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800">DEMO · ฐานข้อมูลแยกจากระบบจริง</span>
                   @* หัวข้อกำกับกลุ่มปุ่มเข้าสู่ระบบด่วน *@
                   <span class="block text-[11px] font-bold text-slate-400 text-center uppercase tracking-wider">@loginContent.FastLoginHeading</span>
                   @* ตารางกริด 2 คอลัมน์จัดเรียงปุ่มแต่ละบทบาท *@
@@ -187,6 +195,7 @@
                       }
                   </div>
               </div>
+              }
 
               @* เส้นคั่นแนวนอนพร้อมคำว่า "หรือ" *@
               <div class="flex items-center gap-3 my-4">
@@ -209,6 +218,8 @@
     </div>
 </div>
 
+@if (isDemoMode)
+{
 @* บล็อกสคริปต์ JavaScript สำหรับกรอกอีเมล/รหัสผ่านลงช่องฟอร์มจริงแล้วกดปุ่มเข้าสู่ระบบอัตโนมัติ (ไม่ใช้ AJAX) *@
 <script>
     // ฟังก์ชันรับค่าอีเมลและรหัสผ่านมากรอกลงในช่อง input จริง แล้วสั่งคลิกปุ่มเข้าสู่ระบบ
@@ -224,3 +235,4 @@
         }, 150);
     }
 </script>
+}

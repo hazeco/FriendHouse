@@ -1,5 +1,6 @@
 @* นำเข้าเนมสเปซหลักของคอนโทรลเลอร์สำหรับโครงร่างหน้าลูกค้า *@
 @using Khetsophon_CSI402_8456.Controllers
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @* ประกาศประเภทเอกสาร HTML5 *@
 <!DOCTYPE html>
 @* กำหนดภาษาไทยและคุณสมบัติเลื่อนหน้าจออย่างราบรื่น *@
@@ -27,6 +28,8 @@
 @{
     // ตรวจสอบสิทธิ์บทบาทและรหัสลูกค้าจาก Session เพื่อกำหนดการแสดงผลแถบนำทางหน้าร้าน
     var sessionRole = Context.Session.GetString("Role")?.ToLowerInvariant();
+    // ตรวจสอบสถานะโหมดเดโมจากตัวแปรสภาพแวดล้อม DEMO_MODE
+    var isDemoMode = string.Equals(Configuration["DEMO_MODE"], "true", StringComparison.OrdinalIgnoreCase);
     // ดึงรหัสผู้ใช้สำหรับลูกค้าจาก Session
     var customerUserId = Context.Session.GetInt32("CustomerUserId");
     // ดึงค่า Query String สำหรับบทบาทหากมีการระบุ
@@ -47,6 +50,12 @@
 }
 @* ส่วนบอดี้ของเอกสาร กำหนดคลาสจัดเลย์เอาต์พื้นหลังสีขาวและแนบข้อมูลเซสชัน *@
 <body class="flex min-h-screen flex-col bg-background text-text bg-white" data-session-role="@(sessionRole ?? "guest")" data-session-uid="@(Context.Session.GetInt32("UserId") ?? 0)">
+    @if (isDemoMode)
+    {
+        <div class="w-full border-b border-amber-300 bg-amber-100 px-3 py-1.5 text-center text-[11px] font-semibold text-amber-900">
+            DEMO MODE · เว็บเดโมสำหรับทดลองใช้งาน (ฐานข้อมูลและไฟล์แยกจากระบบจริง)
+        </div>
+    }
     @* แถบนำทางส่วนหัวสำหรับหน้าลูกค้าและผู้เยี่ยมชมทั่วไป ตรึงตำแหน่งไว้ด้านบน *@
     <header class="sticky top-0 z-50 w-full bg-white">
         @* แสดงผลคอมโพเนนต์แถบนำทางตามบทบาทผู้ใช้ *@

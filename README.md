@@ -147,6 +147,22 @@ CSI402/
     └── Khetsophon_CSI402_8456.csproj   # ไฟล์โปรเจกต์
 ```
 
+## บัญชีทดสอบ (Test / Demo Login Accounts)
+
+ระบบ Seed บัญชีทดสอบเริ่มต้นครบทั้ง 5 บทบาทโดยอัตโนมัติเมื่อเริ่มต้นแอป (`DbInitializer.Initialize`):
+
+| บทบาท (Role) | อีเมล (Email) | รหัสผ่าน (Password) |
+| --- | --- | --- |
+| ลูกค้า (Customer) | `customer@friendhouse.com` | `password123` |
+| พนักงานหน้าร้าน (Staff) | `staff@friendhouse.com` | `password123` |
+| เจ้าของร้าน (Owner) | `owner@friendhouse.com` | `password123` |
+| เจ้าหน้าที่ไอที (IT Support) | `it@friendhouse.com` | `password123` |
+| ฝ่ายบัญชีและการเงิน (Accountant) | `account@friendhouse.com` | `password123` |
+
+> **โหมด Demo (`DEMO_MODE=true`)**:
+> - บนระบบ **Live** (ไม่ได้ตั้งค่า `DEMO_MODE` หรือเป็น `false`) ปุ่มเข้าสู่ระบบด่วน (Fast Login) และปุ่มกรอกข้อมูลตัวอย่างจะถูกซ่อนไว้
+> - บนระบบ **Demo** เมื่อตั้งค่า Environment Variable `DEMO_MODE=true` ระบบจะแสดงแถบ `DEMO MODE` และเปิดปุ่ม Fast Login ทั้ง 5 บทบาทบนหน้า `/Account/Login` โดยเชื่อมต่อกับฐานข้อมูล TiDB Cloud และ Cloudflare R2 bucket ที่แยกจากระบบจริง
+
 ## หมายเหตุ
 
 - โปรเจกต์นี้ใช้ ASP.NET Core MVC pattern
