@@ -62,7 +62,7 @@ public partial class Csi402dbContext : DbContext
 
         modelBuilder.Entity<Cartitem>(entity =>
         {
-            entity.HasKey(e => e.CartItemId).HasName("PRIMARY");
+            entity.HasKey(e => e.CartItemId);
 
             entity.ToTable("cartitems");
 
@@ -86,7 +86,7 @@ public partial class Csi402dbContext : DbContext
 
         modelBuilder.Entity<Category>(entity =>
         {
-            entity.HasKey(e => e.CategoryId).HasName("PRIMARY");
+            entity.HasKey(e => e.CategoryId);
 
             entity.ToTable("categories");
 
@@ -104,7 +104,7 @@ public partial class Csi402dbContext : DbContext
 
         modelBuilder.Entity<Financialledger>(entity =>
         {
-            entity.HasKey(e => e.EntryId).HasName("PRIMARY");
+            entity.HasKey(e => e.EntryId);
 
             entity.ToTable("financialledger");
 
@@ -136,7 +136,7 @@ public partial class Csi402dbContext : DbContext
 
         modelBuilder.Entity<Inventory>(entity =>
         {
-            entity.HasKey(e => e.InventoryId).HasName("PRIMARY");
+            entity.HasKey(e => e.InventoryId);
 
             entity.ToTable("inventories");
 
@@ -159,7 +159,7 @@ public partial class Csi402dbContext : DbContext
 
         modelBuilder.Entity<Labstudent>(entity =>
         {
-            entity.HasKey(e => e.StdId).HasName("PRIMARY");
+            entity.HasKey(e => e.StdId);
 
             entity.ToTable("labstudent");
 
@@ -183,7 +183,7 @@ public partial class Csi402dbContext : DbContext
 
         modelBuilder.Entity<Preorder>(entity =>
         {
-            entity.HasKey(e => e.PreorderId).HasName("PRIMARY");
+            entity.HasKey(e => e.PreorderId);
 
             entity.ToTable("preorders");
 
@@ -217,7 +217,7 @@ public partial class Csi402dbContext : DbContext
 
         modelBuilder.Entity<Preorderitem>(entity =>
         {
-            entity.HasKey(e => e.ItemId).HasName("PRIMARY");
+            entity.HasKey(e => e.ItemId);
 
             entity.ToTable("preorderitems");
 
@@ -243,7 +243,7 @@ public partial class Csi402dbContext : DbContext
 
         modelBuilder.Entity<Product>(entity =>
         {
-            entity.HasKey(e => e.ProductId).HasName("PRIMARY");
+            entity.HasKey(e => e.ProductId);
 
             entity.ToTable("products");
 
@@ -300,7 +300,7 @@ public partial class Csi402dbContext : DbContext
 
         modelBuilder.Entity<Promotion>(entity =>
         {
-            entity.HasKey(e => e.PromotionId).HasName("PRIMARY");
+            entity.HasKey(e => e.PromotionId);
 
             entity.ToTable("promotions");
 
@@ -328,7 +328,7 @@ public partial class Csi402dbContext : DbContext
 
         modelBuilder.Entity<Receipt>(entity =>
         {
-            entity.HasKey(e => e.ReceiptId).HasName("PRIMARY");
+            entity.HasKey(e => e.ReceiptId);
 
             entity.ToTable("receipts");
 
@@ -371,7 +371,7 @@ public partial class Csi402dbContext : DbContext
 
         modelBuilder.Entity<Receiptitem>(entity =>
         {
-            entity.HasKey(e => e.ReceiptItemId).HasName("PRIMARY");
+            entity.HasKey(e => e.ReceiptItemId);
 
             entity.ToTable("receiptitems");
 
@@ -401,7 +401,7 @@ public partial class Csi402dbContext : DbContext
 
         modelBuilder.Entity<Reward>(entity =>
         {
-            entity.HasKey(e => e.RewardId).HasName("PRIMARY");
+            entity.HasKey(e => e.RewardId);
 
             entity.ToTable("rewards");
 
@@ -430,7 +430,7 @@ public partial class Csi402dbContext : DbContext
 
         modelBuilder.Entity<Rewardredemption>(entity =>
         {
-            entity.HasKey(e => e.RedemptionId).HasName("PRIMARY");
+            entity.HasKey(e => e.RedemptionId);
 
             entity.ToTable("rewardredemptions");
 
@@ -462,7 +462,7 @@ public partial class Csi402dbContext : DbContext
 
         modelBuilder.Entity<Systemlog>(entity =>
         {
-            entity.HasKey(e => e.LogId).HasName("PRIMARY");
+            entity.HasKey(e => e.LogId);
 
             entity.ToTable("systemlogs");
 
@@ -494,7 +494,7 @@ public partial class Csi402dbContext : DbContext
 
         modelBuilder.Entity<User>(entity =>
         {
-            entity.HasKey(e => e.UserId).HasName("PRIMARY");
+            entity.HasKey(e => e.UserId);
 
             entity.ToTable("users");
 

@@ -28,6 +28,17 @@ public static class DbInitializer
                 return;
             }
 
+            // สร้างตารางทั้งหมดอัตโนมัติหากฐานข้อมูลยังว่างอยู่ (ไม่กระทบฐานข้อมูลที่มีตารางอยู่แล้ว)
+            try
+            {
+                context.Database.EnsureCreated();
+            }
+            catch (Exception ex)
+            {
+                // TiDB Cloud อาจสร้างดัชนี FK ซ้ำกับชื่อ index เดิมระหว่าง EnsureCreated — ข้ามไปดำเนินการ Seed ต่อ
+                Console.Error.WriteLine($"[DbInitializer] EnsureCreated warning: {ex.Message}");
+            }
+
             // =========================================================================
             // ส่วนที่ 1: ตรวจสอบและเตรียมหมวดหมู่สินค้า 4 กลุ่มหลัก
             // WHY: ตาราง Products มี Foreign Key CategoryId บังคับ ต้องมีข้อมูลหมวดหมู่อยู่ก่อน
@@ -2192,10 +2203,10 @@ public static class DbInitializer
             }
         }
         // ดักจับข้อผิดพลาดทั่วไปที่อาจเกิดขึ้นระหว่างการเตรียมข้อมูลเริ่มต้น
-        catch (Exception)
+        catch (Exception ex)
         {
-            // WHY: กลืนข้อผิดพลาดไว้ไม่ให้แอปพลิเคชันหยุดทำงานเมื่อฐานข้อมูลยังไม่ได้เปิดบริการในสภาพแวดล้อม Local
-            // ระบบ Razor Views ทั้งหมดมีข้อมูลสำรอง Fallback Mock รองรับอยู่แล้ว
+            // บันทึกข้อผิดพลาดลง stderr เพื่อให้ตรวจสอบได้จาก Cloud Logs โดยไม่ทำให้แอปหยุดทำงาน
+            Console.Error.WriteLine($"[DbInitializer] Error: {ex}");
         }
     }
 }
