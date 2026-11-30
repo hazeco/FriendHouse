@@ -2201,6 +2201,56 @@ public static class DbInitializer
                 // บันทึกกิจกรรมประวัติลงฐานข้อมูล
                 context.SaveChanges();
             }
+
+            // =========================================================================
+            // ส่วนที่ 6: เตรียมรายการพรีออเดอร์ตัวอย่าง (เฉพาะเมื่อยังไม่มีพรีออเดอร์ในระบบ)
+            // =========================================================================
+            if (!context.Preorders.Any())
+            {
+                var demoCustomer = context.Users.FirstOrDefault(u => u.Email == "customer@friendhouse.com");
+                var sampleProducts = context.Products.Take(5).ToList();
+                if (demoCustomer != null && sampleProducts.Count >= 3)
+                {
+                    var preorderSeeds = new[]
+                    {
+                        new { Code = "PRE-DEMO-2026-001", Status = "PendingConfirm", DaysAgo = 1, PickupDays = 7, Branch = "สาขาสยามสแควร์", ProdIdx = 0, Qty = 1 },
+                        new { Code = "PRE-DEMO-2026-002", Status = "ReadyForPickup", DaysAgo = 3, PickupDays = 2, Branch = "สาขาเซ็นทรัลลาดพร้าว", ProdIdx = 1, Qty = 1 },
+                        new { Code = "PRE-DEMO-2026-003", Status = "ReadyForPickup", DaysAgo = 5, PickupDays = 1, Branch = "สาขาสยามสแควร์", ProdIdx = 2, Qty = 2 },
+                        new { Code = "PRE-DEMO-2026-004", Status = "Completed", DaysAgo = 9, PickupDays = -2, Branch = "สาขาสยามสแควร์", ProdIdx = 3 % sampleProducts.Count, Qty = 1 },
+                        new { Code = "PRE-DEMO-2026-005", Status = "Completed", DaysAgo = 14, PickupDays = -5, Branch = "สาขาเซ็นทรัลเวิลด์", ProdIdx = 4 % sampleProducts.Count, Qty = 1 },
+                    };
+
+                    foreach (var s in preorderSeeds)
+                    {
+                        var prod = sampleProducts[s.ProdIdx];
+                        var unitPrice = prod.PreorderPrice ?? prod.RetailPrice;
+                        var created = DateTime.UtcNow.AddDays(-s.DaysAgo);
+                        var po = new Preorder
+                        {
+                            ReservationNumber = s.Code,
+                            UserId = demoCustomer.UserId,
+                            ContactPhone = demoCustomer.Phone ?? "081-234-5678",
+                            EstimatedPickupDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(s.PickupDays)),
+                            CurrentStatus = s.Status,
+                            TotalFinalPrice = unitPrice * s.Qty,
+                            PickupBranch = s.Branch,
+                            CreatedAt = created,
+                            CompletedAt = s.Status == "Completed" ? created.AddDays(3) : null,
+                        };
+                        context.Preorders.Add(po);
+                        context.SaveChanges();
+
+                        context.Preorderitems.Add(new Preorderitem
+                        {
+                            PreorderId = po.PreorderId,
+                            ProductId = prod.ProductId,
+                            UnitPrice = unitPrice,
+                            Quantity = s.Qty,
+                        });
+                        context.SaveChanges();
+                    }
+                }
+            }
         }
         // ดักจับข้อผิดพลาดทั่วไปที่อาจเกิดขึ้นระหว่างการเตรียมข้อมูลเริ่มต้น
         catch (Exception ex)
