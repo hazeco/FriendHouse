@@ -50,6 +50,10 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     @* บล็อกสคริปต์ JavaScript สำหรับควบคุมการโต้ตอบฝั่งไคลเอนต์ *@
     <script src="~/js/site.js" asp-append-version="true"></script>
+    @if (string.Equals((Context.RequestServices.GetService(typeof(Microsoft.Extensions.Configuration.IConfiguration)) as Microsoft.Extensions.Configuration.IConfiguration)?["DEMO_MODE"], "true", StringComparison.OrdinalIgnoreCase))
+    {
+        <script src="~/js/demo-tour.js" asp-append-version="true"></script>
+    }
     @* เรนเดอร์เซกชันสคริปต์เฉพาะหน้าหากมีการประกาศในหน้านั้นๆ *@
     @await RenderSectionAsync("Scripts", required: false)
 </body>

@@ -73,6 +73,10 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     @* สคริปต์จัดการฟังก์ชันฝั่งไคลเอนต์และตรวจสอบเซสชัน *@
     <script src="~/js/site.js" asp-append-version="true"></script>
+    @if (isDemoMode)
+    {
+        <script src="~/js/demo-tour.js" asp-append-version="true"></script>
+    }
     @* เรนเดอร์สคริปต์เฉพาะหน้าตามที่แต่ละ View กำหนด *@
     @await RenderSectionAsync("Scripts", required: false)
 </body>

@@ -29,6 +29,10 @@
     @RenderBody()
     @* โหลดสคริปต์ควบคุมการซิงค์เซสชันข้ามแท็บ *@
     <script src="~/js/site.js" asp-append-version="true"></script>
+    @if (isDemoMode)
+    {
+        <script src="~/js/demo-tour.js" asp-append-version="true"></script>
+    }
     @* พื้นที่สำหรับแทรกสคริปต์เพิ่มเติมจากหน้าย่อย *@
     @await RenderSectionAsync("Scripts", required: false)
 </body>
